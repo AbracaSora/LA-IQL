@@ -1,0 +1,27 @@
+# Python/runtime artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+
+# Local data and generated artifacts
+data/
+expert_data/
+checkpoints/
+eval_output/
+kg_cache/
+kg_output/
+traj_api/
+traj_api_rerank/
+traj_final/
+traj_final_top1/
+traj_rd/
+
+# Secrets and local credentials
+*.pem
+*.key
+*secret*
+*credential*
+*token*

@@ -1,0 +1,33 @@
+from iqlearning.model import (
+    ACTION_DIM,
+    POLICY_DIM,
+    ActionReconstructor,
+    ActorCriticLLM,
+    ActorCriticOutput,
+    RationaleAttentionPooler,
+    RationaleDualHeadLLM,
+    RationaleDualHeadOutput,
+    freeze_backbone,
+    freeze_rationale_backbone,
+    load_actor_critic,
+    load_rationale_checkpoint,
+    load_rationale_dual_head,
+    save_rationale_checkpoint,
+)
+
+__all__ = [
+    "ACTION_DIM",
+    "POLICY_DIM",
+    "ActionReconstructor",
+    "ActorCriticLLM",
+    "ActorCriticOutput",
+    "RationaleAttentionPooler",
+    "RationaleDualHeadLLM",
+    "RationaleDualHeadOutput",
+    "freeze_backbone",
+    "freeze_rationale_backbone",
+    "load_actor_critic",
+    "load_rationale_checkpoint",
+    "load_rationale_dual_head",
+    "save_rationale_checkpoint",
+]
