@@ -1,0 +1,1 @@
+请只输出 JSON，格式：{"logits": [31 个浮点数]}，按 system 中的索引顺序，不要 markdown 代码块或其他文字。

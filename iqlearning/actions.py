@@ -95,7 +95,7 @@ def parse_action_text(text: str) -> list[str] | None:
     text = str(text).strip().rstrip("。").strip()
     if not text:
         return None
-    if text.startswith("END:"):
+    if text == "END" or text.startswith("END:"):
         return ["END"]
     if ":" not in text:
         return None

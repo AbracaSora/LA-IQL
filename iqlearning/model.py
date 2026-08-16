@@ -76,6 +76,11 @@ def get_causal_lm_encoder(causal_lm: nn.Module) -> nn.Module:
 def get_lm_head_dtype(causal_lm: nn.Module) -> torch.dtype:
     """解析预训练 lm_head 的权重 dtype（含 tied embedding 情形）。"""
     lm_head = causal_lm.lm_head
+    # PEFT TrainableTokensWrapper 的 .weight 会临时 materialize 完整词表矩阵；
+    # 只取 dtype 时直接访问冻结 base_layer，避免额外复制数亿参数。
+    token_adapter = getattr(lm_head, "token_adapter", None)
+    if token_adapter is not None and hasattr(token_adapter, "base_layer"):
+        return token_adapter.base_layer.weight.dtype
     if hasattr(lm_head, "weight"):
         return lm_head.weight.dtype
     if hasattr(causal_lm, "get_input_embeddings"):
@@ -178,7 +183,7 @@ class RationaleDualHeadOutput(ModelOutput):
 
 class RationaleDualHeadLLM(nn.Module):
     """
-    CausalLM 编码器 → 最后一层 hidden → lm_head (L1，全序列，含动作前缀)；
+    CausalLM 编码器 → 最后一层 hidden → lm_head（L1，先 rationale、后 action）；
     倒数第二层 hidden → 仅 <Rationale> 区域交叉注意力池化 → policy head (L2)。
     """
 
@@ -221,6 +226,7 @@ class RationaleDualHeadLLM(nn.Module):
         input_ids: torch.LongTensor | None = None,
         attention_mask: torch.Tensor | None = None,
         rationale_mask: torch.Tensor | None = None,
+        compute_lm_logits: bool = True,
         **kwargs: Any,
     ) -> RationaleDualHeadOutput:
         backbone_kwargs = dict(kwargs)
@@ -245,10 +251,10 @@ class RationaleDualHeadLLM(nn.Module):
             last_hidden = outputs.last_hidden_state.to(dtype=head_dtype)
             penultimate_hidden = get_penultimate_hidden(outputs).to(dtype=head_dtype)
 
-        # L1：动作前缀与 <Rationale> 内 token 均用完整 hidden 计算 logits（loss 由 labels 掩码）
-        lm_logits = self.causal_lm.lm_head(last_hidden)
+        # L1：<Rationale> 与后续 <Action> 区域均用完整 hidden 计算 logits（loss 由 labels 掩码）
+        lm_logits = self.causal_lm.lm_head(last_hidden) if compute_lm_logits else None
 
-        # L2：仅 <Rationale> 区域参与 policy 池化，动作前缀不参与
+        # L2：仅 <Rationale> 区域参与 policy 池化，后续 <Action> 区域不参与
         policy_input = self.rationale_pooler(
             penultimate_hidden,
             rationale_mask=rationale_mask,
@@ -271,7 +277,7 @@ def load_rationale_dual_head(
     model_name_or_path: str = DEFAULT_MODEL,
     *,
     policy_dim: int = POLICY_DIM,
-    rationale_tokens: list[str] | None = None,
+    special_tokens: list[str] | None = None,
     device: str | torch.device | None = None,
     torch_dtype: torch.dtype | None = None,
     trust_remote_code: bool = False,
@@ -292,11 +298,11 @@ def load_rationale_dual_head(
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
-    if rationale_tokens:
-        tokenizer.add_special_tokens({"additional_special_tokens": rationale_tokens})
+    if special_tokens:
+        tokenizer.add_special_tokens({"additional_special_tokens": special_tokens})
 
     causal_lm = AutoModelForCausalLM.from_pretrained(model_name_or_path, **model_kwargs)
-    if rationale_tokens:
+    if special_tokens:
         causal_lm.resize_token_embeddings(len(tokenizer))
 
     model = RationaleDualHeadLLM(
@@ -370,6 +376,17 @@ def load_rationale_checkpoint(
 
     state_path = ckpt_dir / "rationale_dual_head.pt"
     state_dict = torch.load(state_path, map_location=device or "cpu", weights_only=True)
+    # Some HF models pad embedding rows beyond len(tokenizer). Reconstruct the
+    # exact saved vocabulary shape before loading instead of relying only on
+    # tokenizer length, otherwise valid checkpoints fail with a size mismatch.
+    saved_embedding = state_dict.get("causal_lm.model.embed_tokens.weight")
+    if saved_embedding is None:
+        saved_embedding = state_dict.get("causal_lm.transformer.wte.weight")
+    if saved_embedding is not None:
+        saved_vocab_size = int(saved_embedding.shape[0])
+        current_vocab_size = causal_lm.get_input_embeddings().num_embeddings
+        if current_vocab_size != saved_vocab_size:
+            causal_lm.resize_token_embeddings(saved_vocab_size)
     model.load_state_dict(state_dict)
     if device is not None:
         model = model.to(device)

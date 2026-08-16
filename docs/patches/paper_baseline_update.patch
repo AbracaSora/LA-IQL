@@ -1,0 +1,117 @@
+diff --git a/main.tex b/main.tex
+--- a/main.tex
++++ b/main.tex
+@@ -348,15 +348,16 @@
+ We use 50 lessons from the K--12 classroom corpus described in Section~\ref{sec:problem}.
+ Each dialogue turn is associated with a speaker role and one thinking-cognition symbol, from which we construct the 31 interaction acts and the transition tuples used by LA-IQL.
+-We currently partition the corpus into 45 training lessons (90\%) and five
+-validation lessons (10\%) by complete lesson rather than by dialogue turn, so
++We use a frozen, stratified lesson-level split of 35 training, five validation,
++and 10 test lessons rather than splitting by dialogue turn, so
+ that windows from the same classroom session cannot occur in both partitions.
+-Topics are also kept disjoint whenever the corpus metadata permits, reducing lexical overlap between training and evaluation.
+-Before training, we verify that lesson identifiers do not overlap across
+-splits and record split-level action frequencies to expose class imbalance.
+-No test partition has yet been created; development measurements must therefore
+-be identified as validation results.  A test partition and its access rules
+-will be frozen before any final confirmatory evaluation.
++The split is stratified by subject and school stage; lesson identifiers are
++disjoint across all three partitions, and two lessons used in preliminary
++smoke tests are excluded from the test partition.  The split manifest, random
++seed, data hash, and split-level action frequencies are recorded before formal
++evaluation.  The same test lessons had been inspected in an earlier
++horizon-20 run; we disclose this prior access and do not alter test membership
++for the horizon-100 baseline evaluation reported below.
+@@ -390,9 +391,11 @@
+ \subsection{Evaluation Protocol}
+ 
+ Action-pattern Jensen--Shannon divergence is the primary G2 automatic endpoint; action support and classroom appropriateness are the planned G3 and G4 judgment endpoints.
+-Current development measurements use one seed (42) and are labeled single-run validation results.
+ We compare systems on identical held-out lessons and candidate sets and use paired lesson-level bootstrap intervals, effect sizes, and multiplicity-adjusted tests.
+ Judgments use randomized, anonymized outputs and anchored 1--5 scales; evaluator identity and all reproducibility details will be disclosed.
++The completed baseline-only runs use seeds 42, 43, and 44, with 10 frozen
++test lessons per seed and a maximum horizon of 100 actions.  Results for the
++full LA-IQL system, learned-policy baselines, ablations, and judgments remain
++separate from this baseline record and are not inferred from it.
+@@ -417,6 +420,32 @@
+ \label{tab:g1-core-results}
+ \end{table*}
+ 
++Table~\ref{tab:g2-baseline-results} records the corresponding G2 trajectory-alignment
++measurements on exactly the same baseline runs.  Paired JS uses the frozen
++$31^2$ action-bigram vocabulary with base-2 Jensen--Shannon divergence and
++Jeffreys smoothing ($\alpha=0.5$).  Transition JS is the expert-row-frequency
++weighted distance between transition matrices, and bigram support is computed
++against expert bigrams from the training split only.  These trajectory-level
++statistics do not replace held-out next-action Macro-F1 for learned policies.
++
++\begin{table*}[t]
++\centering
++\small
++\setlength{\tabcolsep}{4pt}
++\resizebox{\textwidth}{!}{%
++\begin{tabular}{lrrrr}
++\toprule
++Method & Paired bigram JS $\downarrow$ & Pooled bigram JS $\downarrow$ & Transition JS $\downarrow$ & Bigram support $\uparrow$ \\
++\midrule
++Direct Role LLM & $0.1030 \pm 0.0013$ & $0.3423 \pm 0.0184$ & $0.1708 \pm 0.0049$ & $0.7532 \pm 0.0167$ \\
++Constrained Prompt & $0.1096 \pm 0.0016$ & $0.3795 \pm 0.0072$ & $0.1880 \pm 0.0069$ & $0.9218 \pm 0.0092$ \\
++Uniform Random & $0.1235 \pm 0.0012$ & $0.4661 \pm 0.0042$ & $0.2293 \pm 0.0028$ & $0.4105 \pm 0.0249$ \\
++Expert Frequency & $0.1036 \pm 0.0006$ & $0.2868 \pm 0.0036$ & $0.1995 \pm 0.0036$ & $0.8125 \pm 0.0161$ \\
++First-order Markov & $0.0791 \pm 0.0009$ & $0.0982 \pm 0.0038$ & $0.1249 \pm 0.0017$ & $0.9935 \pm 0.0021$ \\
++\bottomrule
++\end{tabular}
++}
++\caption{G2 expert-pattern alignment for completed baselines. Values are mean $\pm$ population standard deviation across seeds 42, 43, and 44 (10 frozen test lessons per seed). Statistical policies are diagnostic controls rather than state-conditioned learned policies.}
++\label{tab:g2-baseline-results}
++\end{table*}
++
+ \input{experimental_results}
+diff --git a/experimental_results.tex b/experimental_results.tex
+--- a/experimental_results.tex
++++ b/experimental_results.tex
+@@ -5,14 +5,17 @@
+ \paragraph{Data and implementation.}
+ The corpus contains 50 lessons, 9,419 turns, 47 topics, and 9,369 transitions.
+-We use a lesson-level 90/10 development split comprising 45 training lessons
+-and five validation lessons; a separate test split has not yet been frozen.
++We use the frozen lesson-level split described in
++Section~\ref{sec:experiments}: 35 training, five validation, and 10 test
++lessons.  The completed baseline record contains three runs (seeds 42, 43,
++and 44) for each reported method and 10 test lessons per run.
+ The policy, role, and independent G3-predictor checkpoints are XX, XX, and XX,
+-respectively.  Current development measurements use seed 42.  At inference,
++respectively.  At inference,
+ the role model samples six candidates (three teacher and three student) with
+ temperature 0.8 and top-$p=1$; generation stops at \texttt{END} or 180 dialogue
+ turns.  Trainable parameters, optimization settings, and compute are XX.
+ Split-level statistics are reported in Appendix~\ref{tab:appendix-data-statistics}.
+ 
+ \paragraph{Main comparison.}
++Tables~\ref{tab:g1-core-results} and~\ref{tab:g2-baseline-results} report the
++completed baseline-only trajectory measurements.  They are retained as an
++experimental record and are not used here to anticipate the pending RQ1 comparison.
+ XX Answer RQ1 using the predeclared G2 endpoint and its uncertainty, then state
+ whether any pattern-level difference survives in the G4 endpoint (RQ4).
+diff --git a/experimental_appendix.tex b/experimental_appendix.tex
+--- a/experimental_appendix.tex
++++ b/experimental_appendix.tex
+@@ -9,17 +9,17 @@
+ Split & Lessons & Turns & Topics & Transitions \\
+ \midrule
+-Train      & 45 & 8297 & 42 & 8252 \\
+-Validation & 5  & 1122 & 5 & 1117 \\
+-% Test       & -- & -- & -- & -- \\
++Train      & 35 & 6,352 & 33 & 6,317 \\
++Validation & 5  & 1,039 & 5 & 1,034 \\
++Test       & 10 & 2,028 & 10 & 2,018 \\
+ Total      & 50 & 9,419 & 47 & 9,369 \\
+ \bottomrule
+ \end{tabular}
+-\caption{Corpus statistics for the lesson-level development split. Exact
+-per-split counts remain to be computed; no test partition has been frozen.}
++\caption{Corpus statistics for the frozen lesson-level split. Topic counts
++within rows are distinct counts and need not sum to the corpus total because
++one topic name occurs in more than one partition.}
+ \label{tab:appendix-data-statistics}
+ \end{table}

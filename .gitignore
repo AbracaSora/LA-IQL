@@ -1,27 +1,52 @@
-# Python/runtime artifacts
+# Python-generated files
 __pycache__/
-*.py[cod]
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
 .venv/
-venv/
+
+# Local secrets
 .env
 .env.*
+!.env.example
 
-# Local data and generated artifacts
+# Runtime logs and generated model weights
+*.log
+*.pt
+*.bin
+*.safetensors
+checkpoints/
+logs/
+model_cache/
+
+# Local datasets and generated experiment outputs
 data/
 expert_data/
-checkpoints/
-eval_output/
-kg_cache/
-kg_output/
-traj_api/
-traj_api_rerank/
-traj_final/
-traj_final_top1/
+artifacts/**
+!artifacts/g1_formal/
+artifacts/g1_formal/**
+!artifacts/g1_formal/split_manifest.json
 traj_rd/
+traj_baselines/
 
-# Secrets and local credentials
-*.pem
-*.key
-*secret*
-*credential*
-*token*
+# Vendored repositories, release bundles, and local archives
+third_party/
+archive/
+educhat_acl_pipeline/
+educhat_acl_pipeline_linux/
+*.tar.gz
+*.tar.gz.sha256
+
+# Local editing and test state
+.paper_edit/
+.pytest_cache/
+
+# Local reference papers
+*.pdf
+
+# Archived model weights are retained locally but should not enter Git
+archive/**/checkpoints/

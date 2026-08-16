@@ -1,0 +1,221 @@
+{
+  "schema_version": "1.0",
+  "updated_at": "2026-08-09",
+  "status_definitions": {
+    "formal_complete": "正式协议所需的当前轨迹已经完成",
+    "short_complete": "仅完成 formal@20 短程实验",
+    "partial": "只有部分种子、课例或 smoke 结果",
+    "implemented": "已有实现，但没有合格的正式轨迹",
+    "blocked": "已有适配或方案，但受资源或数据条件阻塞",
+    "reference": "描述性参照，不是可训练 baseline"
+  },
+  "categories": {
+    "diagnostic_statistical": "诊断性统计 baseline",
+    "same_task_learning": "同任务学习 baseline",
+    "general_llm": "通用 LLM baseline",
+    "education_domain": "教育领域 baseline",
+    "descriptive_reference": "描述性参照",
+    "external_offline_rl": "外部离线强化学习 baseline",
+    "target_or_ablation": "LA-IQL 主系统或消融，不计入 baseline 数量"
+  },
+  "baselines": [
+    {
+      "id": "uniform_random",
+      "category": "diagnostic_statistical",
+      "goals": ["G1", "G2"],
+      "implementation": "baselines/statistical_baselines.py",
+      "trajectory_roots": ["traj_baselines/formal/uniform_random", "traj_baselines/formal_100/uniform_random"],
+      "checkpoint_roots": [],
+      "status": "formal_complete",
+      "g3_eligible": false,
+      "notes": "无意义随机性下界；用于检测多样性指标是否可被随机采样刷高。"
+    },
+    {
+      "id": "expert_frequency",
+      "category": "diagnostic_statistical",
+      "goals": ["G1", "G2"],
+      "implementation": "baselines/statistical_baselines.py",
+      "trajectory_roots": ["traj_baselines/formal/expert_frequency", "traj_baselines/formal_100/expert_frequency"],
+      "checkpoint_roots": [],
+      "status": "formal_complete",
+      "g3_eligible": false,
+      "notes": "按训练集动作边际频率采样。"
+    },
+    {
+      "id": "markov_1",
+      "category": "diagnostic_statistical",
+      "goals": ["G1", "G2"],
+      "implementation": "baselines/statistical_baselines.py",
+      "trajectory_roots": ["traj_baselines/formal/markov_1", "traj_baselines/formal_100/markov_1"],
+      "checkpoint_roots": [],
+      "status": "formal_complete",
+      "g3_eligible": false,
+      "notes": "训练集一阶动作转移模型。"
+    },
+    {
+      "id": "sft_bc",
+      "category": "same_task_learning",
+      "goals": ["G1", "G2", "G4"],
+      "implementation": "baselines/g1_baselines.py",
+      "trajectory_roots": ["traj_baselines/formal/sft_bc"],
+      "checkpoint_roots": ["checkpoints/baselines/formal/sft_bc_seed42", "checkpoints/baselines/formal/sft_bc_seed43", "checkpoints/baselines/formal/sft_bc_seed44"],
+      "status": "short_complete",
+      "g3_eligible": false,
+      "notes": "冻结骨干的 31 类行为克隆；现有轨迹没有 rationale。"
+    },
+    {
+      "id": "lora_policy",
+      "category": "same_task_learning",
+      "goals": ["G1", "G2", "G4"],
+      "implementation": "baselines/g1_baselines.py",
+      "trajectory_roots": ["traj_baselines/formal_100/lora_policy"],
+      "checkpoint_roots": ["checkpoints/baselines/formal/lora_policy_seed42", "checkpoints/baselines/formal/lora_policy_seed43", "checkpoints/baselines/formal/lora_policy_seed44"],
+      "status": "partial",
+      "g3_eligible": false,
+      "notes": "三个训练 checkpoint 已存在，但正式长程轨迹仅有局部输出。"
+    },
+    {
+      "id": "lm_likelihood_rerank",
+      "category": "same_task_learning",
+      "goals": ["G1", "G2", "G4"],
+      "implementation": "baselines/g1_baselines.py",
+      "trajectory_roots": ["traj_baselines/smoke_lm_rerank"],
+      "checkpoint_roots": [],
+      "status": "partial",
+      "g3_eligible": false,
+      "notes": "自由 rollout 动态候选协议：每轮按自身上下文重新生成候选并用 LM likelihood 选择；目前只有 smoke 轨迹。"
+    },
+    {
+      "id": "lm_likelihood_rerank_frozen",
+      "category": "same_task_learning",
+      "goals": ["G4"],
+      "implementation": "baselines/g1_baselines.py",
+      "trajectory_roots": [],
+      "checkpoint_roots": [],
+      "status": "implemented",
+      "g3_eligible": false,
+      "notes": "固定 state 与冻结共享候选池协议；候选 artifact 含 state_hash 和 candidate_pool_hash，用于隔离 selector 差异。"
+    },
+    {
+      "id": "la_iql_frozen",
+      "category": "target_or_ablation",
+      "goals": ["G4"],
+      "implementation": "baselines/laiql_frozen_rerank.py",
+      "trajectory_roots": [],
+      "checkpoint_roots": ["checkpoints/sft_stage3_3/final"],
+      "status": "implemented",
+      "g3_eligible": false,
+      "notes": "LA-IQL 共享候选池选择器对照；禁止重新生成候选，并由 audit_shared_candidate_comparison.py 硬校验两侧 canonical pool。"
+    },
+    {
+      "id": "direct_role_llm",
+      "category": "general_llm",
+      "goals": ["G1", "G2", "G4"],
+      "implementation": "baselines/g1_baselines.py",
+      "trajectory_roots": ["traj_baselines/formal/direct_role_llm", "traj_baselines/formal_100/direct_role_llm"],
+      "checkpoint_roots": [],
+      "status": "formal_complete",
+      "g3_eligible": false,
+      "notes": "角色条件 LLM 直接联合生成动作与话语；当前轨迹不含 rationale。"
+    },
+    {
+      "id": "role_multi_agent",
+      "category": "general_llm",
+      "goals": ["G1", "G2", "G4"],
+      "implementation": "baselines/g1_baselines.py",
+      "trajectory_roots": ["traj_baselines/smoke_multi_agent", "traj_baselines/formal_100/role_multi_agent"],
+      "checkpoint_roots": [],
+      "status": "partial",
+      "g3_eligible": false,
+      "notes": "只有 smoke 轨迹；formal_100 目录尚无正式 JSON。"
+    },
+    {
+      "id": "constrained_teacher_prompt",
+      "category": "education_domain",
+      "goals": ["G1", "G2", "G4"],
+      "implementation": "baselines/g1_baselines.py",
+      "trajectory_roots": ["traj_baselines/formal/constrained_teacher_prompt", "traj_baselines/formal_100/constrained_teacher_prompt"],
+      "checkpoint_roots": [],
+      "status": "formal_complete",
+      "g3_eligible": false,
+      "notes": "项目内教学约束提示重实现；formal@20 仅为 pilot，formal_100 已完成三种子。"
+    },
+    {
+      "id": "educhat_1_8b",
+      "category": "education_domain",
+      "goals": ["G1", "G2", "G4"],
+      "implementation": "baselines/educhat_baseline.py",
+      "trajectory_roots": [],
+      "checkpoint_roots": [],
+      "status": "implemented",
+      "g3_eligible": false,
+      "notes": "官方 EduChat 接口适配已完成，当前目录没有正式轨迹。"
+    },
+    {
+      "id": "educhat_7b_8b_32b",
+      "category": "education_domain",
+      "goals": ["G1", "G2", "G4"],
+      "implementation": "baselines/educhat_baseline.py",
+      "trajectory_roots": [],
+      "checkpoint_roots": [],
+      "status": "blocked",
+      "g3_eligible": false,
+      "notes": "模型权重与推理缓存超过当前 8GB 显存预算。"
+    },
+    {
+      "id": "heldout_expert_reference",
+      "category": "descriptive_reference",
+      "goals": ["G1", "G2"],
+      "implementation": "baselines/statistical_baselines.py",
+      "trajectory_roots": ["traj_baselines/formal/heldout_expert_reference", "traj_baselines/formal_100/heldout_expert_reference"],
+      "checkpoint_roots": [],
+      "status": "reference",
+      "g3_eligible": false,
+      "notes": "测试集专家动作序列，仅作描述性参照，不参与显著性检验；现有归档没有 G3 所需 state/rationale。"
+    },
+    {
+      "id": "scope_rl_discrete_cql",
+      "category": "external_offline_rl",
+      "goals": ["G1", "G2"],
+      "implementation": "baselines/scope_rl_discrete_cql.py",
+      "trajectory_roots": [],
+      "checkpoint_roots": [],
+      "status": "blocked",
+      "g3_eligible": false,
+      "notes": "官方 SCOPE-RL/d3rlpy 适配；缺少在查看测试结果前独立冻结的外部 reward。"
+    },
+    {
+      "id": "sft_rationale",
+      "category": "same_task_learning",
+      "goals": ["G3"],
+      "implementation": "baselines/sft_rationale_baseline.py",
+      "trajectory_roots": [],
+      "checkpoint_roots": [],
+      "status": "implemented",
+      "g3_eligible": false,
+      "notes": "SFT-Rationale (capacity- and budget-matched) 的冻结契约、lesson-disjoint 验证、三阶段训练、preflight、formal_100 rollout、契约审计和 G3 评测入口已实现；它是纯监督强基线而非 w/o TD 消融。尚未生成三种子 checkpoint/轨迹，且成对比较必须等待同契约重训的 LA-IQL，旧 sft_stage3_3 被显式拒绝。"
+    },
+    {
+      "id": "la_iql_stage3_3",
+      "category": "target_or_ablation",
+      "goals": ["G1", "G2", "G3", "G4"],
+      "implementation": "baselines/run_laiql_formal_100.py",
+      "trajectory_roots": ["traj_rd/formal_100/la_iql"],
+      "checkpoint_roots": ["checkpoints/sft_stage3_3/final"],
+      "status": "formal_complete",
+      "g3_eligible": true,
+      "notes": "论文目标系统，不计入 baseline 数量；formal_100 的 42/43/44 三种子各有 10 个课例，抽查记录具备 G3 所需字段。具体结果仍以 scripts/evaluation/evaluate_g3.py 审计为准。"
+    },
+    {
+      "id": "la_iql_direct_generation",
+      "category": "target_or_ablation",
+      "goals": ["G1", "G2", "G3", "G4"],
+      "implementation": "baselines/run_laiql_direct_formal_100.py",
+      "trajectory_roots": ["traj_rd/formal_100/la_iql_direct"],
+      "checkpoint_roots": ["checkpoints/sft_stage3_3/final"],
+      "status": "partial",
+      "g3_eligible": false,
+      "notes": "同 checkpoint 的直接生成消融，不计入外部 baseline 数量；目前只有 seed42 的中断恢复文件，没有完成的正式轨迹。"
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "schema_version": "lm-likelihood-shared-pool-contract-v1",
+  "status": "frozen_before_formal_run",
+  "purpose": "Controlled G4 selector comparison between LA-IQL and LM-likelihood reranking",
+  "data": {
+    "lesson_split": "artifacts/g1_formal/splits/test",
+    "lesson_count": 10,
+    "state_source": "artifacts/g1_formal/splits/test/data",
+    "states_per_lesson": 5,
+    "state_selection": "deduplicate canonical state JSON, then deterministic evenly spaced coverage",
+    "seeds": [42, 43, 44],
+    "expected_pairs": 150
+  },
+  "candidate_generation": {
+    "api_provider": "deepseek",
+    "api_key_env": "DEEPSEEK_API_KEY",
+    "base_url_env": "DEEPSEEK_BASE_URL",
+    "api_model": "deepseek-chat",
+    "temperature": 0.8,
+    "prompt_version": "role_candidate_prompt_v2_exact_per_role",
+    "roles": ["学生", "老师"],
+    "exact_candidates_per_role": 3,
+    "exact_candidates_per_state": 6,
+    "unique_symbol_within_role": true,
+    "unique_utterance_within_role": true,
+    "allow_end": false,
+    "regenerate_after_validation_failure": true
+  },
+  "lm_selector": {
+    "model": "Qwen/Qwen3.5-0.8B",
+    "score": "mean completion-token log likelihood",
+    "completion": "canonical JSON object containing role, symbol, and utterance",
+    "max_length": 512,
+    "tie_break": "lowest candidate_id"
+  },
+  "laiql_selector": {
+    "checkpoint": "checkpoints/sft_stage3_3/final",
+    "score": "31-way action policy logit indexed by candidate role and symbol",
+    "policy_text_window": 2,
+    "policy_action_window": 2,
+    "rationale_temperature": 0.0,
+    "max_new_tokens": 256,
+    "tie_break": "highest policy score then lowest candidate_id"
+  },
+  "hard_gates": {
+    "same_state_hash": true,
+    "same_candidate_pool_hash": true,
+    "same_canonical_candidate_pool": true,
+    "selected_output_must_belong_to_pool": true,
+    "fail_instead_of_skip": true
+  },
+  "evaluation": {
+    "primary_endpoint": "overall classroom appropriateness, 1-5",
+    "statistical_unit": "lesson",
+    "confidence_interval": "lesson-cluster paired bootstrap",
+    "human_reviewers_per_response": 2,
+    "triple_annotated_response_fraction": 0.2,
+    "llm_judge_role": "diagnostic until calibrated against blinded human ratings"
+  }
+}

@@ -1,0 +1,3 @@
+# 与官方 SCOPE-RL requirements.txt 的最低版本一致
+d3rlpy>=2.0.2
+scope-rl>=0.2.1

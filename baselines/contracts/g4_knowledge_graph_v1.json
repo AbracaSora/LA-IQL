@@ -1,0 +1,91 @@
+{
+  "protocol_id": "g4-kg-v1",
+  "title": "G4 classroom knowledge-construction graph evaluation",
+  "literature_basis": {
+    "citation": "宋宇, 周爱民, 郝昊, 范梦雅 (2026). 面向课堂教学场景的大模型应用效应评价研究. 华东师范大学学报(教育科学版), 44(6), 43-55.",
+    "doi": "10.16382/j.cnki.1000-5560.2026.06.003",
+    "paper_metrics": [
+      "entity_density",
+      "relation_type_density",
+      "mean_shortest_path_length"
+    ]
+  },
+  "analysis_unit": "complete lesson trajectory",
+  "knowledge_scopes": ["curriculum", "extension"],
+  "node_types": [
+    "concept",
+    "fact",
+    "method",
+    "example",
+    "textual_element",
+    "person",
+    "place",
+    "event"
+  ],
+  "disciplines": [
+    "语文",
+    "数学",
+    "外语",
+    "物理",
+    "化学",
+    "生物",
+    "历史",
+    "地理",
+    "道德与法治",
+    "艺术",
+    "信息科技",
+    "劳动",
+    "通用/其他"
+  ],
+  "relation_types": [
+    "is_a",
+    "part_of",
+    "has_property",
+    "causes",
+    "leads_to",
+    "contrasts_with",
+    "similar_to",
+    "prerequisite_of",
+    "applies_to",
+    "example_of",
+    "located_in",
+    "sequence_before",
+    "represents",
+    "expresses",
+    "supports",
+    "related_to"
+  ],
+  "metric_operationalization": {
+    "entity_density": "Mean number of distinct directly connected neighbours per entity in the undirected simple projection.",
+    "relation_type_density": "Mean number of distinct incident canonical relation types per entity.",
+    "mean_shortest_path_length": "Mean shortest-path length inside the largest connected component; connected-pair coverage is reported separately.",
+    "curriculum_entity_ratio": "Fraction of entities labelled curriculum.",
+    "extension_entity_ratio": "Fraction of entities labelled extension.",
+    "cross_disciplinary_edge_ratio": "Fraction of eligible edges joining two different non-generic disciplines.",
+    "largest_component_ratio": "Fraction of entities in the largest connected component."
+  },
+  "interpretation": {
+    "entity_density": "knowledge integration breadth; larger is not automatically better",
+    "relation_type_density": "relational organization richness; larger is not automatically better",
+    "mean_shortest_path_length": "shorter indicates compact focus, while longer reachable paths may indicate extension depth",
+    "curriculum_entity_ratio": "curriculum focus",
+    "extension_entity_ratio": "knowledge extensibility",
+    "cross_disciplinary_edge_ratio": "interdisciplinary integration"
+  },
+  "quality_gates": {
+    "evidence_quotes_must_be_verbatim_substrings": true,
+    "every_node_and_edge_requires_evidence": true,
+    "duplicate_canonical_node_names_rejected": true,
+    "unknown_relation_types_rejected": true,
+    "no_composite_score": true
+  },
+  "statistics": {
+    "cluster_unit": "lesson_id",
+    "seed_reduction": "mean within lesson before inference",
+    "confidence_interval": "lesson-cluster bootstrap 95% CI",
+    "test": "paired sign-flip randomization test",
+    "bootstrap_samples": 10000,
+    "bootstrap_seed": 20260810,
+    "multiplicity": "Holm correction within each comparison"
+  }
+}
