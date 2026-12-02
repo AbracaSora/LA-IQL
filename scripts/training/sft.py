@@ -843,6 +843,17 @@ def evaluate(
         next_outputs = None
         next_policy_logits = None
         if config.td_loss_weight > 0:
+            # Keep the TD transition in the same rationale condition as the
+            # current state.  Previously a self-generated current rationale
+            # was paired with the dataset rationale of the next state, which
+            # silently changed x_{t+1} between teacher and self-generated
+            # batches.
+            next_policy_batch = {
+                "input_ids": batch["next_input_ids"],
+                "attention_mask": batch["next_attention_mask"],
+                "labels": batch.get("next_labels", batch["labels"]),
+                "rationale_mask": batch["next_rationale_mask"],
+            }
             next_outputs = model(
                 input_ids=batch["next_input_ids"],
                 attention_mask=batch["next_attention_mask"],
@@ -850,7 +861,6 @@ def evaluate(
                 compute_lm_logits=False,
             )
             next_policy_logits = next_outputs.policy_logits
-
         (
             loss,
             lm_loss,
@@ -1003,6 +1013,12 @@ def train_one_epoch(
         next_outputs = None
         next_policy_logits = None
         if config.td_loss_weight > 0:
+            next_policy_batch = {
+                "input_ids": batch["next_input_ids"],
+                "attention_mask": batch["next_attention_mask"],
+                "labels": batch.get("next_labels", batch["labels"]),
+                "rationale_mask": batch["next_rationale_mask"],
+            }
             next_outputs = model(
                 input_ids=batch["next_input_ids"],
                 attention_mask=batch["next_attention_mask"],
@@ -1010,6 +1026,18 @@ def train_one_epoch(
                 compute_lm_logits=False,
             )
             next_policy_logits = next_outputs.policy_logits
+            if use_self_generated:
+                next_policy_logits = self_generated_policy_logits(
+                    model,
+                    tokenizer,
+                    next_policy_batch,
+                    start_id=start_id,
+                    end_id=end_id,
+                    max_new_tokens=config.policy_gen_max_new_tokens,
+                    temperature=config.policy_gen_temperature,
+                    detach_backbone=config.policy_gen_detach_backbone,
+                    teacher_policy_logits=next_outputs.policy_logits,
+                )
 
         (
             loss,

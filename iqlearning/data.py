@@ -482,7 +482,9 @@ def action_consistency_loss(
     lm_class_logits: torch.Tensor | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """
-    LM <Action> 区域 → 31维分布，与 policy logits 做CE（软标签，梯度回传至两端）。
+    LM <Action> 区域 → 31维分布，与 policy logits 做 KL(p_LM || pi)。
+
+    LM 分布在此项中停止梯度；LM head 通过 lm_action_class_loss 单独训练。
 
     返回 (loss, lm_decode_indices, valid_mask)。
     """
@@ -497,9 +499,12 @@ def action_consistency_loss(
             action_end_id=action_end_id,
             tokenizer=tokenizer,
         )
-    lm_target = F.softmax(lm_class_logits.float(), dim=-1)
+    # This is a consistency regularizer, not a second route for policy
+    # gradients to update the teacher distribution.  The LM head has its own
+    # supervised action-classification loss in combined_loss().
+    lm_target = F.softmax(lm_class_logits.float(), dim=-1).detach()
     log_policy = F.log_softmax(policy_logits.float(), dim=-1)
-    per_sample = -(lm_target * log_policy).sum(dim=-1)
+    per_sample = F.kl_div(log_policy, lm_target, reduction="none").sum(dim=-1)
 
     has_prefix = lm_class_logits.max(dim=-1).values > -1e3
     if has_prefix.any():
@@ -693,6 +698,7 @@ class SFTDataset(Dataset):
             {
                 "next_input_ids": next_encoded["input_ids"],
                 "next_attention_mask": next_encoded["attention_mask"],
+                "next_labels": next_encoded["labels"],
                 "next_rationale_mask": next_encoded["rationale_mask"],
                 "done": torch.tensor(done, dtype=torch.bool),
                 "td_valid": torch.tensor(td_valid, dtype=torch.bool),
@@ -760,9 +766,13 @@ def collate_sft_batch(batch: list[dict], *, pad_token_id: int) -> dict[str, torc
             pad_token_id=pad_token_id,
         )
         next_max_len = next_input_ids.size(1)
+        next_labels = []
         next_rationale_masks = []
         for item in batch:
             pad_len = next_max_len - item["next_rationale_mask"].size(0)
+            next_labels.append(
+                torch.cat([item["next_labels"], torch.full((pad_len,), -100, dtype=torch.long)])
+            )
             next_rationale_masks.append(
                 torch.cat(
                     [
@@ -775,6 +785,7 @@ def collate_sft_batch(batch: list[dict], *, pad_token_id: int) -> dict[str, torc
             {
                 "next_input_ids": next_input_ids,
                 "next_attention_mask": next_attention_mask,
+                "next_labels": torch.stack(next_labels),
                 "next_rationale_mask": torch.stack(next_rationale_masks),
                 "done": torch.stack([item["done"] for item in batch]),
                 "td_valid": torch.stack([item["td_valid"] for item in batch]),
