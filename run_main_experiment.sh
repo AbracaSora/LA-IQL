@@ -12,7 +12,7 @@ LOG_DIR="$ROOT_DIR/artifacts/main_method_results/logs"
 
 if [[ ! -x "$PYTHON_BIN" ]]; then
   echo "未找到 Python 环境：$PYTHON_BIN" >&2
-  echo "请先运行：uv venv --python 3.12 .venv && uv pip install -e ." >&2
+  echo "请先运行：uv venv --python 3.12 .venv && uv sync" >&2
   exit 1
 fi
 
