@@ -1,6 +1,6 @@
 # LA-IQL 主方法与消融实验计划
 
-本计划依据 `acl_laiql.tex` 中的实验设定和当前 `scripts/training/sft.py` 实现，目标是复现主方法 Full LA-IQL，并用最少但可解释的消融验证 rationale conditioning、TD 正则和推理策略的作用。
+本计划参考 `acl_laiql.tex` 和当前 `scripts/training/sft.py`，但不把论文或现有代码的参数视为不可修改的约束。目标是在 CUDA 服务器上只跑 Stage 1--3，并用验证集选择效果最好的主方法配置。
 
 ## 1. 固定协议
 
@@ -8,21 +8,20 @@
 - 动作空间：31 类交互动作，包含 `END`；最大 rollout horizon=100，step<50 禁止 `END`。
 - 随机种子：训练 42；生成 42、43、44。正式报告按 generation-seed 聚合，并报告均值与总体标准差。
 - 模型：`Qwen/Qwen3.5-0.8B`；输入最大长度 512；rationale 最大生成长度 256。
-- 训练：LoRA，physical batch size=4，gradient accumulation=1，有效 batch size=4，gradient clipping=1.0。
+- 训练：CUDA 服务器上的 LoRA，physical batch size=4，gradient accumulation=1，有效 batch size=4，gradient clipping=1.0。
 - 评测：Distinct-2、Cycle-2、Motif rate、paired bigram JSD、bigram/trigram support、END/合法结构率；同一 test lessons 和 role model 设置必须跨条件复用。
 
 ## 2. 主方法 Full LA-IQL
 
-依次运行四个阶段；每阶段 2 epochs，seed=42，后一阶段从前一阶段 `final/` 续训。
+依次运行三个阶段；每阶段 2 epochs，seed=42，后一阶段从前一阶段 `final/` 续训。Stage 4 不纳入本轮主方法实验。
 
 | 阶段 | lr | policy | consistency | LM-action | TD | teacher/self rationale | 结构/恢复权重 |
 |---|---:|---:|---:|---:|---:|---:|---|
 | Stage 1 | 1e-4 | 0.25 | 0 | 1.0 | 0 | 1.0/0 | action 8, structure 10, rationale-end 50, boundary 30, recovery 0.5 |
 | Stage 2 | 1e-4 | 1.0 | 0.1 | 0.5 | 0 | 0.8/0.2 | 5, 8, 30, 20, recovery 0.5 |
-| Stage 3 | 5e-5 | 1.0 | 0.1 | 0.5 | 0.05 | 0.6/0.4 | 5, 8, 30, 20, recovery 0.75 |
-| Stage 4 | 5e-5 | 1.0 | 0 | 1.0 | 0.1 | 0.9/0.1 | 3, 5, 50, 20, recovery 0.5 |
+| Stage 3 | 5e-5 | 1.0 | 0.1 | 0.5 | 见下方候选 | 0.6/0.4 | 5, 8, 30, 20, recovery 0.75 |
 
-主方法报告应以 Stage 3 checkpoint 为论文 Full 主结果，除非 Stage 4 的合法率和验证指标明显更好；这一点需要先由验证集 checkpoint 选择规则决定，不能事后按 test 指标挑选。
+主方法报告使用 Stage 3 checkpoint。Stage 3 的 TD 权重设置为预注册候选集 `{0.05, 0.1, 1.0}`，分别代表当前代码、温和增强和论文文字中的强 TD。三者只用 validation 选择，不得用 test 指标调参；如果第三种设置在验证集上最好，则直接采用第三种，不需要遵循论文或现有代码中的数值。
 
 推理采用 Direct：生成 rationale，policy head 在完整 31-action 空间中取最高 Q/action，再交给 role model 生成 utterance；rationale temperature=0.0，role model 和提示词固定。
 
@@ -61,11 +60,10 @@ artifacts/main_method_results/
 
 ## 6. 当前实现与论文设定的风险
 
-1. `pyproject.toml` 把 PyTorch 指向 CUDA 12.8 index；Apple Silicon 不能使用 CUDA wheel，应在 Mac 上改用 CPU/MPS 安装源或单独的 local override。
-2. 当前 Stage 4 配置中 `device="cuda"` 是硬编码，与 M5 Mac 不兼容；应改为命令行传入或自动选择 MPS/CPU。
-3. 论文写的是“三个 successive two-epoch LoRA stages”，代码实际提供 Stage 1--4；需要明确论文复现只跑 1--3，还是把 Stage 4 作为额外 closure stage，不能混用。
-4. 论文主 Full 的 TD 权重描述为 Stage 3=1，但当前代码是 `0.05`、Stage 4 是 `0.1`。这是实质性不一致，正式实验前必须选择以论文 checkpoint、论文文字还是当前代码为准，并在报告中记录。
-5. 论文报告的 Full/no-TD 是固定 checkpoint 对比，不能据此声称训练 seed 层面的因果结论；建议至少增加 3 个训练 seeds（42/43/44）后再做强结论。
+1. `pyproject.toml` 的 CUDA 12.8 PyTorch 源应在服务器上确认驱动和 CUDA 版本兼容；以服务器实际可用的 PyTorch wheel 为准。
+2. 本轮明确只跑 Stage 1--3，Stage 4 不参与主方法或核心消融比较。
+3. TD 权重不再被论文或当前代码固定；候选值必须在实验开始前登记，最终只能由 validation 选择。
+4. 论文报告的 Full/no-TD 主要是固定 checkpoint 对比，不能据此声称训练 seed 层面的因果结论；建议主配置和关键消融至少各跑训练 seeds 42/43/44。
 
 ## 7. 推荐执行顺序
 
