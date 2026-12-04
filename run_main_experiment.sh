@@ -8,6 +8,9 @@ PYTHON_BIN="${PYTHON_BIN:-$ROOT_DIR/.venv/bin/python}"
 DEVICE="${DEVICE:-cuda}"
 START_STAGE="${START_STAGE:-1}"
 END_STAGE="${END_STAGE:-3}"
+# 可通过环境变量覆盖；PyTorch CUDA wheel 仍由 pyproject.toml 的 cu128 源提供。
+export UV_INDEX_URL="${UV_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
+export HF_ENDPOINT="${HF_ENDPOINT:-https://hf-mirror.com}"
 LOG_DIR="$ROOT_DIR/artifacts/main_method_results/logs"
 
 if [[ ! -x "$PYTHON_BIN" ]]; then
@@ -28,6 +31,8 @@ fi
 
 mkdir -p "$LOG_DIR"
 echo "LA-IQL 主方法实验：stage ${START_STAGE}-${END_STAGE}, device=${DEVICE}"
+echo "uv 镜像：${UV_INDEX_URL}"
+echo "Hugging Face 镜像：${HF_ENDPOINT}"
 
 for ((stage=START_STAGE; stage<=END_STAGE; stage++)); do
   log_file="$LOG_DIR/stage${stage}.log"
